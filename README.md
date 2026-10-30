@@ -4,7 +4,7 @@
 
 ## Play
 
-Open the deployed frontend in Chrome or Edge on a desktop/laptop with a keyboard and mouse. Create a room, share the six-character code, and invite a friend. Complete or skip field training, mark everyone ready, and let the host start. Ghosts get 30 seconds to hide; a match lasts 12 minutes including that head start. Seekers capture with E within 2.35 meters and unobstructed line of sight. Surviving Ghosts win at timeout. The host can return everyone to the lobby for a rematch.
+Open the deployed frontend in Chrome or Edge on a desktop/laptop with a keyboard and mouse. Create a room, share the six-character code, and invite a friend. Complete or skip field training, mark everyone ready, and let the host start. Ghosts get 30 seconds to hide; a match lasts 12 minutes including that head start. Seekers capture with a single E press within 2.35 meters and unobstructed line of sight. Misses show a reason and do not consume the capture cooldown; successful captures update both players immediately. Surviving Ghosts win at timeout. The host can return everyone to the lobby for a rematch.
 
 No install or account is needed to play. Touch-only devices are rejected. The initial empty `sample.html` is retained; `index.html` is the application entry.
 
@@ -72,3 +72,7 @@ Low/Medium/High select render scale and shadows. Resolution scaling and bounded 
 The Render blueprint uses a Free backend and free Static Site with default `onrender.com` domains. Idle backend cold starts can delay the first room request.
 
 See [deployment instructions](docs/DEPLOYMENT.md), [QA evidence](docs/QA.md), and [third-party licenses](THIRD_PARTY.md). Windows/Radeon 740M performance and public Render operation require validation on those actual targets.
+
+### Exposure alerts
+
+Each zone gets a 30-second warning before a 20-second exposure window. When the Warehouse (or another zone) is exposed, Seekers hear an alert and see the current number of exposed Ghosts there: “WAREHOUSE EXPOSED — 2 GHOSTS DETECTED — HUNT NOW!” Ghosts inside see “YOUR HIDING PLACE IS EXPOSED — MOVE!” The countdown stays on screen; the count updates as Ghosts leave or are caught. No occupant count is shown during the advance warning.

@@ -780,6 +780,14 @@ input[type="range"] {
   color: var(--red);
   background: #43252ae6;
 }
+.zone-warning.urgent {
+  border-color: currentColor;
+  box-shadow: 0 0 24px #ef736933;
+  font-weight: 700;
+}
+.zone-warning.urgent small {
+  color: #fff0df;
+}
 .lock-hint {
   position: absolute;
   left: 50%;

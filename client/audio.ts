@@ -17,6 +17,7 @@ export class Audio {
       ability: [420, 0.35, "sine"],
       capture: [180, 0.3, "sawtooth"],
       warning: [560, 0.22, "sine"],
+      exposure: [800, 0.5, "sawtooth"],
       win: [660, 0.5, "triangle"],
       click: [300, 0.06, "sine"],
     };

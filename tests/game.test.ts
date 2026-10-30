@@ -109,17 +109,17 @@ test("capture: phase, distance, line of sight, cooldown, single capture and seek
   start(g);
   const s = [...g.players.values()].find((p) => p.role === "seeker")!,
     h = [...g.players.values()].find((p) => p.role === "ghost")!;
-  assert.equal(g.capture(s.id), false);
+  assert.equal(g.capture(s.id), "hiding");
   g.phase = "hunt";
   move(g, s.id, 0, 15);
   move(g, h.id, 10, 15);
-  assert.equal(g.capture(s.id), false);
-  g.elapsed += 1;
+  assert.equal(g.capture(s.id), "out-of-range");
+  // A miss must not block the next press after reaching the Ghost.
   move(g, h.id, 1, 15);
-  assert.equal(g.capture(h.id), false);
-  assert.equal(g.capture(s.id), true);
+  assert.equal(g.capture(h.id), "seeker-only");
+  assert.equal(g.capture(s.id), "captured");
   assert.equal(g.winner, "seeker");
-  assert.equal(g.capture(s.id), false);
+  assert.equal(g.capture(s.id), "unavailable");
   assert.equal(s.captures, 1);
   g.dispose();
 });
@@ -131,7 +131,32 @@ test("line of sight cannot capture through a building wall", () => {
     h = [...g.players.values()].find((p) => p.role === "ghost")!;
   move(g, s.id, -36.8, -29);
   move(g, h.id, -35.2, -29);
-  assert.equal(g.capture(s.id), false);
+  assert.equal(g.capture(s.id), "blocked");
+  g.dispose();
+});
+test("capture: one press catches only the nearest Ghost, with cooldown only after success", () => {
+  const g = game();
+  g.add("c", "Charlie");
+  g.onboard("c");
+  g.ready("c");
+  start(g);
+  g.loaded("c");
+  g.phase = "hunt";
+  const s = [...g.players.values()].find((p) => p.role === "seeker")!;
+  const [near, far] = [...g.players.values()].filter((p) => p.role === "ghost");
+  move(g, s.id, 0, 15);
+  move(g, near.id, 1, 15);
+  move(g, far.id, 2, 15);
+  s.connected = false;
+  assert.equal(g.capture(s.id), "unavailable");
+  s.connected = true;
+  assert.equal(g.capture(s.id), "captured");
+  assert.equal(near.captured, true);
+  assert.equal(far.captured, false);
+  assert.equal(g.capture(s.id), "cooldown");
+  g.elapsed += 0.66;
+  assert.equal(g.capture(s.id), "captured");
+  assert.equal(g.winner, "seeker");
   g.dispose();
 });
 test("abilities: cooldown, charges, pulse range, missions and zone exposure", () => {

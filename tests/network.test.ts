@@ -115,3 +115,73 @@ test("real WebSockets: two clients, lobby, roles, movement, timer results, remat
     await server.gracefullyShutdown(false);
   }
 });
+
+test("real WebSockets: a missed capture gives feedback and the next single press captures immediately", async () => {
+  let instance: PhantomRoom;
+  class CaptureRoom extends PhantomRoom {
+    onCreate() {
+      super.onCreate();
+      instance = this;
+      this.game.headStart = 0.1;
+    }
+  }
+  const server = new Server({
+    transport: new WebSocketTransport({ server: createServer() }),
+    greet: false,
+  });
+  server.define("capture", CaptureRoom);
+  await server.listen(2570, "127.0.0.1");
+  const rooms: Room[] = [];
+  const results = new Map<Room, string[]>();
+  try {
+    const client = new Client("ws://127.0.0.1:2570");
+    rooms.push(observe(await client.create("capture", { name: "Alpha" })));
+    rooms.push(
+      observe(await client.joinById(rooms[0].roomId, { name: "Bravo" })),
+    );
+    for (const r of rooms) {
+      results.set(r, []);
+      r.onMessage("capture-result", (result: string) =>
+        results.get(r)!.push(result),
+      );
+      r.send("onboard");
+      r.send("ready");
+    }
+    await until(
+      () => snapshots.get(rooms[0])?.players.every((p) => p.ready) ?? false,
+    );
+    rooms[0].send("start");
+    await until(() => snapshots.get(rooms[0])?.phase === "loading");
+    for (const r of rooms) r.send("loaded");
+    await until(() => snapshots.get(rooms[0])?.phase === "hunt");
+    const game = instance!.game;
+    const seeker = rooms.find(
+      (r) => game.players.get(r.sessionId)!.role === "seeker",
+    )!;
+    const ghost = rooms.find((r) => r !== seeker)!;
+    const place = (r: Room, x: number) => {
+      const p = game.players.get(r.sessionId)!;
+      Object.assign(p, { x, y: 0.9, z: 15 });
+      game.bodies.get(p.id)!.body.setTranslation(p, true);
+      game.physics.world.step();
+    };
+    place(seeker, 0);
+    place(ghost, 10);
+    seeker.send("capture");
+    await until(() => results.get(seeker)!.length === 1);
+    assert.equal(results.get(seeker)![0], "out-of-range");
+    place(ghost, 1);
+    seeker.send("capture");
+    await until(() => results.get(seeker)!.length === 2);
+    assert.equal(results.get(seeker)![1], "captured");
+    await until(() =>
+      rooms.every((r) => snapshots.get(r)?.phase === "results"),
+    );
+    assert.equal(game.players.get(ghost.sessionId)!.captured, true);
+    assert.equal(game.players.get(seeker.sessionId)!.captures, 1);
+    assert.equal(snapshots.get(ghost)!.winner, "seeker");
+  } finally {
+    for (const r of rooms) await r.leave();
+    await server.gracefullyShutdown(false);
+  }
+});

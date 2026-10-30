@@ -48,12 +48,18 @@ export class PhantomRoom extends Room {
         this.broadcast("event", { kind: "ability", id: c.sessionId });
     });
     message("capture", (c) => {
-      if (this.game.capture(c.sessionId))
+      const result = this.game.capture(c.sessionId);
+      c.send("capture-result", result);
+      if (result === "captured") {
         this.broadcast("event", {
           kind: "capture",
           id: c.sessionId,
           text: "A Ghost has been captured.",
         });
+        // Deliver the capture/result immediately instead of waiting for the
+        // next periodic snapshot. Positions are still server-validated.
+        this.sendSnapshots();
+      }
     });
     message("lobby", (c) => {
       this.game.lobby(c.sessionId);
@@ -72,10 +78,12 @@ export class PhantomRoom extends Room {
           kind: "notice",
         });
       }
-      if (this.game.tick % 2 === 0)
-        for (const c of this.clients)
-          c.send("snapshot", this.game.snapshot(c.sessionId));
+      if (this.game.tick % 2 === 0) this.sendSnapshots();
     }, 1000 / 30);
+  }
+  sendSnapshots() {
+    for (const c of this.clients)
+      c.send("snapshot", this.game.snapshot(c.sessionId));
   }
   onJoin(c: Client, o: any) {
     this.game.add(

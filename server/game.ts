@@ -2,6 +2,8 @@ import { Physics, type Body } from "../shared/physics";
 import {
   EMPTY_INPUT,
   TICK,
+  CAPTURE_RANGE,
+  type CaptureResult,
   type Input,
   type Player,
   type Phase,
@@ -262,34 +264,36 @@ export class Game {
     p.action = "ability";
     return true;
   }
-  capture(id: string) {
+  capture(id: string): CaptureResult {
     const p = this.players.get(id);
-    if (
-      !p ||
-      !p.connected ||
-      p.role !== "seeker" ||
-      !["hunt", "final"].includes(this.phase) ||
-      (this.captureCd.get(id) ?? 0) > this.elapsed
-    )
-      return false;
-    this.captureCd.set(id, this.elapsed + 0.65);
+    if (!p || !p.connected || p.captured) return "unavailable";
+    if (p.role !== "seeker") return "seeker-only";
+    if (this.phase === "hiding") return "hiding";
+    if (!["hunt", "final"].includes(this.phase)) return "unavailable";
+    if ((this.captureCd.get(id) ?? 0) > this.elapsed) return "cooldown";
     p.action = "capture";
-    const target = [...this.players.values()]
+    const nearby = [...this.players.values()]
       .filter(
         (g) =>
           g.role === "ghost" &&
           !g.captured &&
-          Math.hypot(g.x - p.x, g.y - p.y, g.z - p.z) <= 2.35 &&
-          this.physics.visible(
-            { x: p.x, y: p.y + 0.2, z: p.z },
-            { x: g.x, y: g.y + 0.2, z: g.z },
-          ),
+          Math.hypot(g.x - p.x, g.y - p.y, g.z - p.z) <= CAPTURE_RANGE,
       )
       .sort(
         (a, b) =>
           Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
-      )[0];
-    if (!target) return false;
+      );
+    if (!nearby.length) return "out-of-range";
+    const target = nearby.find((g) =>
+      this.physics.visible(
+        { x: p.x, y: p.y + 0.2, z: p.z },
+        { x: g.x, y: g.y + 0.2, z: g.z },
+      ),
+    );
+    if (!target) return "blocked";
+    // Only a successful capture consumes the cooldown. A miss must not lock
+    // out the next key press when the Seeker reaches a Ghost.
+    this.captureCd.set(id, this.elapsed + 0.65);
     target.captured = true;
     p.captures++;
     if (p.mission?.type === "Intercept" && this.zoneStage !== "quiet")
@@ -300,7 +304,7 @@ export class Game {
     )
       this.complete(p);
     this.checkWin();
-    return true;
+    return "captured";
   }
   assignMission(p: Player) {
     const i = this.missionIndex.get(p.id) ?? 0;

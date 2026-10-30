@@ -18,7 +18,24 @@ const contexts = await Promise.all([
   browser.newContext({ viewport: { width: 1280, height: 800 } }),
 ]);
 const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
-for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
+for (const p of [a, b]) {
+  p.on("pageerror", (e) => errors.push(e.message));
+  // Test-only hook: close the browser's real socket without replacing its
+  // transport or reloading the application.
+  await p.addInitScript(() => {
+    const NativeSocket = window.WebSocket;
+    let current: WebSocket;
+    (window as any).phantomSocketCount = 0;
+    window.WebSocket = class extends NativeSocket {
+      constructor(...args: ConstructorParameters<typeof WebSocket>) {
+        super(...args);
+        current = this;
+        (window as any).phantomSocketCount++;
+      }
+    };
+    (window as any).phantomDropSocket = () => current.close();
+  });
+}
 const waitScreen = (p: typeof a, s: string) =>
   p.waitForFunction((s) => (window as any).phantomQA?.().screen === s, s, {
     timeout: 30000,
@@ -158,6 +175,21 @@ try {
   await ghost.waitForFunction(() =>
     ["hiding", "hunt", "final"].includes((window as any).phantomQA().phase),
   );
+  // Drop the live socket without reloading: automatic reconnect must restore
+  // gameplay, not leave a still-running View behind the lobby screen.
+  const oldSocketCount = await ghost.evaluate(() => {
+    const count = (window as any).phantomSocketCount;
+    (window as any).phantomDropSocket();
+    return count;
+  });
+  await ghost.waitForFunction(
+    (count) => (window as any).phantomSocketCount > count,
+    oldSocketCount,
+  );
+  await waitScreen(ghost, "game");
+  await ghost.waitForFunction(
+    () => (window as any).phantomQA().player.connected,
+  );
   await ghost.bringToFront();
   await ghost.locator('[data-action="lock"]').click();
   await ghost.waitForFunction(() => !!document.pointerLockElement);
@@ -191,6 +223,31 @@ try {
   await seeker.bringToFront();
   await seeker.locator('[data-action="lock"]').click();
   await seeker.waitForFunction(() => !!document.pointerLockElement);
+  await seeker.keyboard.press("KeyE");
+  await seeker.waitForFunction(() =>
+    document.querySelector("#toast")?.textContent?.includes("Get closer"),
+  );
+  // Observe the real server's first warning/exposure cycle before capturing.
+  await seeker.waitForFunction(
+    () => !!document.querySelector(".zone-warning.warning"),
+    undefined,
+    { timeout: 110000 },
+  );
+  assert.match(await seeker.locator(".zone-warning").innerText(), /EXPOSES IN/);
+  assert.doesNotMatch(
+    await seeker.locator(".zone-warning").innerText(),
+    /GHOSTS? DETECTED/,
+  );
+  await seeker.waitForFunction(
+    () => !!document.querySelector(".zone-warning.exposed"),
+    undefined,
+    { timeout: 40000 },
+  );
+  assert.match(
+    await seeker.locator(".zone-warning").innerText(),
+    /GHOSTS? DETECTED/,
+  );
+  await seeker.screenshot({ path: "artifacts/exposure.png" });
   const target = await ghost.evaluate(() => (window as any).phantomQA().player);
   for (let step = 0; step < 50; step++) {
     const current = await seeker.evaluate(

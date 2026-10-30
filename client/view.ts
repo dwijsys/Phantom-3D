@@ -118,6 +118,8 @@ export class View {
     window.addEventListener("resize", () => this.resize());
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
+      this.resetInput();
+      this.paused = true;
       this.onError?.(
         "Graphics context lost. Reload to restore rendering; your room can reconnect for 20 seconds.",
       );
@@ -141,7 +143,18 @@ export class View {
             if (this.practice) this.audio.play("ability");
           }
           if (e.code === "KeyE") {
+            e.preventDefault();
             this.send?.("capture");
+            if (
+              !this.practice &&
+              this.snapshot?.players.some(
+                (p) => p.id === this.id && p.role === "seeker",
+              )
+            )
+              this.actions.set(this.id, {
+                kind: "capture",
+                until: this.time + 0.25,
+              });
             if (
               this.practice &&
               this.body &&
@@ -159,14 +172,14 @@ export class View {
       }
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
-    window.addEventListener("blur", () => this.keys.clear());
+    window.addEventListener("blur", () => this.resetInput());
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement === canvas && this.paused) {
         document.exitPointerLock();
         return;
       }
       if (document.pointerLockElement !== canvas) {
-        this.keys.clear();
+        this.resetInput();
         if (this.playing && !this.paused) this.onPause?.();
       }
     });
@@ -189,7 +202,12 @@ export class View {
     });
     canvas.addEventListener("click", () => {
       this.audio.unlock();
-      if (this.playing && !this.paused) void canvas.requestPointerLock();
+      if (this.playing && !this.paused)
+        void canvas
+          .requestPointerLock()
+          .catch(() =>
+            this.onError?.("Click the game again to enable mouse control."),
+          );
     });
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -218,6 +236,7 @@ export class View {
     this.renderer.setSize(innerWidth, innerHeight, false);
   }
   start(id: string, practice = false) {
+    this.resetInput();
     if (this.body) this.physics.remove(this.body);
     this.body = this.physics.create({ x: 0, y: 1, z: 10 });
     this.physics.world.step();
@@ -237,7 +256,9 @@ export class View {
   stop() {
     this.playing = false;
     this.practice = false;
-    this.keys.clear();
+    this.resetInput();
+    this.pending = [];
+    this.snapshot = undefined;
     if (document.pointerLockElement) document.exitPointerLock();
     for (const a of this.avatars.values()) this.scene.remove(a.root);
     this.avatars.clear();
@@ -247,6 +268,11 @@ export class View {
     }
     this.signals.clear();
     this.actions.clear();
+  }
+  resetInput() {
+    this.keys.clear();
+    this.jumpQueued = false;
+    this.acc = 0;
   }
   receive(s: Snapshot) {
     this.snapshot = s;
@@ -460,14 +486,24 @@ export class View {
       }
       if (!a) {
         a = character(p.role);
+        a.root.visible = false;
         this.avatars.set(p.id, a);
         this.scene.add(a.root);
       }
-      a.root.visible = !p.captured && Math.abs(p.x) < 100;
+      const visible = !p.captured && Math.abs(p.x) < 100;
+      const appeared = visible && !a.root.visible;
+      a.root.visible = visible;
+      // Never interpolate toward the hidden-position sentinel (999, 999).
+      // Newly visible players must start at their actual position.
+      if (!visible) continue;
       if (p.id === this.id) {
         a.root.position.copy(this.visual);
         a.root.rotation.y = this.yaw;
       } else {
+        if (appeared) {
+          a.root.position.set(p.x, p.y, p.z);
+          a.root.rotation.y = p.yaw;
+        }
         a.root.position.lerp(
           new THREE.Vector3(p.x, p.y, p.z),
           1 - Math.exp(-dt * 15),

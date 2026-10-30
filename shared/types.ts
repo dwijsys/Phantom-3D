@@ -84,3 +84,12 @@ export const EMPTY_INPUT: Input = {
   jump: false,
 };
 export const TICK = 1 / 30;
+export const CAPTURE_RANGE = 2.35;
+export type CaptureResult =
+  | "captured"
+  | "unavailable"
+  | "seeker-only"
+  | "hiding"
+  | "cooldown"
+  | "out-of-range"
+  | "blocked";

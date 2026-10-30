@@ -1,9 +1,14 @@
 import "./style.css";
 import { Client, type Room } from "@colyseus/sdk";
 import { initPhysics } from "../shared/physics";
-import { type Snapshot, type Player } from "../shared/types";
+import {
+  type Snapshot,
+  type Player,
+  type CaptureResult,
+} from "../shared/types";
 import { ZONES, zoneAt } from "../shared/world";
 import { View, type Settings } from "./view";
+import { zoneAlert } from "./zone-alert";
 const app = document.querySelector<HTMLElement>("#app")!,
   canvas = document.querySelector<HTMLCanvasElement>("#world")!;
 const escape = (s: string) =>
@@ -47,6 +52,7 @@ let view: View,
   lastPhase = "",
   lastZone = "",
   lobbyKey = "",
+  connectionEpoch = 0,
   tutorial = new Set<string>(),
   introAfter: (() => void) | undefined;
 const steps = [
@@ -58,11 +64,13 @@ const steps = [
   ["ability", "Cast an Echo Decoy", "Q"],
   ["interact", "Approach the blue beacon and interact", "E"],
 ];
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
 function toast(text: string) {
   const el = document.querySelector<HTMLElement>("#toast")!;
   el.textContent = text;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 4500);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 4500);
 }
 const brand = `<div class="brand"><span class="brand-mark">P<span>∕</span></span><span>PHANTOM <b>3D</b><small>DESKTOP EDITION</small></span></div>`;
 const header = () =>
@@ -100,7 +108,7 @@ function go(next: string) {
   if (next === "settings") {
     previous = screen;
     view.paused = true;
-    view.keys.clear();
+    view.resetInput();
     if (document.pointerLockElement) document.exitPointerLock();
   }
   screen = next;
@@ -142,7 +150,8 @@ function updateHUD() {
     active = screen === "game" && state && p;
   const role = active ? p.role : "ghost",
     stamina = view.body?.stamina ?? 100;
-  hud.innerHTML = `<div class="hud-top"><div class="hud-role ${role}"><small>${screen === "tutorial" ? "PRACTICE MODE" : p?.captured ? "SPECTATING" : state?.phase === "hiding" ? "HIDING HEAD START" : "YOUR ROLE"}</small><strong>${role.toUpperCase()}</strong><span>${screen === "tutorial" ? "Learn at your own pace" : state?.phase === "hiding" ? (role === "seeker" ? "Wait here. Ghosts are hiding." : "Find cover before the hunt begins.") : p?.captured ? "Follow the surviving Ghosts." : role === "ghost" ? "Stay alive. Keep moving." : "Find and capture every Ghost."}</span></div><div class="timer ${state?.phase === "final" ? "urgent" : ""}"><small>${state?.phase === "hiding" ? "HUNT BEGINS IN" : state?.phase === "final" ? "FINAL HUNT" : "TIME REMAINING"}</small><strong>${screen === "tutorial" ? "∞" : formatTime(state?.phase === "hiding" ? 30 - (state?.elapsed ?? 0) : (state?.remaining ?? 720))}</strong><small>${active ? state!.players.filter((p) => p.role === "ghost" && !p.captured).length : 1} GHOSTS REMAIN</small></div><div class="hud-location"><small>CURRENT ZONE</small><strong>${ZONES[zoneAt(view.visual.x, view.visual.z)].name}</strong><span>${latency} ms · ${view.fps.toFixed(0)} FPS</span></div></div>${active && state!.zoneStage !== "quiet" ? `<div class="zone-warning ${state!.zoneStage}"><span>◈</span> ${ZONES[state!.zone].name.toUpperCase()} ${state!.zoneStage === "warning" ? "EXPOSES IN" : "EXPOSED FOR"} ${Math.ceil(state!.zoneTime)}s <small>Relocate. Escape routes remain open.</small></div>` : ""}<div class="hud-bottom"><div class="mission"><small>OPTIONAL OBJECTIVE</small><strong>${active ? (p.mission?.title ?? "Stay focused") : "Your first steps"}</strong><p>${active ? missionText(p) : "Complete the field training checklist."}</p>${active && p.mission ? `<div class="progress"><i style="width:${(p.mission.progress / p.mission.goal) * 100}%"></i></div><small>${p.mission.done ? "COMPLETE · COOLDOWN REDUCED" : `${Math.floor(p.mission.progress)} / ${p.mission.goal}`}</small>` : ""}</div><div class="ability"><kbd>Q</kbd><div><strong>${role === "ghost" ? "ECHO DECOY" : "SEEKER PULSE"}</strong><small>${active && p.cooldown > 0 ? `${Math.ceil(p.cooldown)}s cooldown` : active && role === "ghost" ? `${p.charges} charges remaining` : "READY"}</small></div><div class="stamina"><span>STAMINA</span><div class="progress"><i style="width:${stamina}%"></i></div></div></div></div>`;
+  const alert = active ? zoneAlert(state!, room?.sessionId ?? "") : null;
+  hud.innerHTML = `<div class="hud-top"><div class="hud-role ${role}"><small>${screen === "tutorial" ? "PRACTICE MODE" : p?.captured ? "SPECTATING" : state?.phase === "hiding" ? "HIDING HEAD START" : "YOUR ROLE"}</small><strong>${role.toUpperCase()}</strong><span>${screen === "tutorial" ? "Learn at your own pace" : state?.phase === "hiding" ? (role === "seeker" ? "Wait here. Ghosts are hiding." : "Find cover before the hunt begins.") : p?.captured ? "Follow the surviving Ghosts." : role === "ghost" ? "Stay alive. Keep moving." : "Find and capture every Ghost."}</span></div><div class="timer ${state?.phase === "final" ? "urgent" : ""}"><small>${state?.phase === "hiding" ? "HUNT BEGINS IN" : state?.phase === "final" ? "FINAL HUNT" : "TIME REMAINING"}</small><strong>${screen === "tutorial" ? "∞" : formatTime(state?.phase === "hiding" ? 30 - (state?.elapsed ?? 0) : (state?.remaining ?? 720))}</strong><small>${active ? state!.players.filter((p) => p.role === "ghost" && !p.captured).length : 1} GHOSTS REMAIN</small></div><div class="hud-location"><small>CURRENT ZONE</small><strong>${ZONES[zoneAt(view.visual.x, view.visual.z)].name}</strong><span>${latency} ms · ${view.fps.toFixed(0)} FPS</span></div></div>${alert ? `<div class="zone-warning ${state!.zoneStage}${alert.urgent ? " urgent" : ""}" role="status"><span>◈</span> ${escape(alert.heading)}<small>${escape(alert.detail)}</small></div>` : ""}<div class="hud-bottom"><div class="mission"><small>OPTIONAL OBJECTIVE</small><strong>${active ? (p.mission?.title ?? "Stay focused") : "Your first steps"}</strong><p>${active ? missionText(p) : "Complete the field training checklist."}</p>${active && p.mission ? `<div class="progress"><i style="width:${(p.mission.progress / p.mission.goal) * 100}%"></i></div><small>${p.mission.done ? "COMPLETE · COOLDOWN REDUCED" : `${Math.floor(p.mission.progress)} / ${p.mission.goal}`}</small>` : ""}</div><div class="ability"><kbd>Q</kbd><div><strong>${role === "ghost" ? "ECHO DECOY" : "SEEKER PULSE"}</strong><small>${active && p.cooldown > 0 ? `${Math.ceil(p.cooldown)}s cooldown` : active && role === "ghost" ? `${p.charges} charges remaining` : "READY"}</small></div><div class="stamina"><span>STAMINA</span><div class="progress"><i style="width:${stamina}%"></i></div></div></div></div>`;
   const hint = document.querySelector<HTMLElement>(".lock-hint");
   if (hint)
     hint.style.display =
@@ -223,6 +232,10 @@ function network() {
   return new Client(endpoint);
 }
 function attach(r: Room) {
+  connectionEpoch++;
+  // Recreate prediction state on the first active snapshot, including when
+  // reconnecting without a page reload.
+  view.stop();
   r.reconnection.enabled = false;
   room = r;
   intentional = false;
@@ -230,12 +243,18 @@ function attach(r: Room) {
   view.send = (type, data) => r.send(type, data);
   lastPhase = "";
   lobbyKey = "";
+  lastZone = "";
   r.onMessage("snapshot", (s: Snapshot) => {
+    if (room !== r) return;
     state = s;
     const zoneKey = `${s.zone}:${s.zoneStage}`;
     if (zoneKey !== lastZone) {
       lastZone = zoneKey;
-      if (s.zoneStage !== "quiet") view.audio.play("warning");
+      const alert = zoneAlert(s, r.sessionId);
+      if (alert) {
+        view.audio.play(s.zoneStage === "exposed" ? "exposure" : "warning");
+        toast(`${alert.heading} · ${alert.detail}`);
+      }
     }
     const me = s.players.find((p) => p.id === r.sessionId);
     if (!me) return;
@@ -281,11 +300,26 @@ function attach(r: Room) {
         render();
       }
     }
-    updateHUD();
+  });
+  r.onMessage("capture-result", (result: CaptureResult) => {
+    if (room !== r || result === "captured") return;
+    const messages: Record<Exclude<CaptureResult, "captured">, string> = {
+      unavailable: "Capture is available during the hunt.",
+      "seeker-only":
+        "Only Seekers can capture. As a Ghost, hide or use Q for a decoy.",
+      hiding: "Wait for the hiding countdown to finish before capturing.",
+      cooldown: "Ghost captured. Wait a moment before catching another.",
+      "out-of-range":
+        "Get closer to a Ghost (about 2 metres), then press E once.",
+      blocked:
+        "A wall or obstacle is blocking capture. Get a clear path to the Ghost.",
+    };
+    toast(messages[result]);
   });
   r.onMessage(
     "event",
     (event: { text?: string; kind: string; id?: string }) => {
+      if (room !== r) return;
       if (event.text) toast(event.text);
       if (["capture", "ability"].includes(event.kind)) {
         const actor = state?.players.find((p) => p.id === event.id);
@@ -301,11 +335,17 @@ function attach(r: Room) {
     },
   );
   r.onMessage("pong", (t: number) => {
+    if (room !== r) return;
     latency = Math.round(performance.now() - t);
   });
-  r.onError((_code, message) => toast(message ?? "Connection error."));
+  r.onError((_code, message) => {
+    if (room === r) toast(message ?? "Connection error.");
+  });
   r.onLeave(() => {
-    if (!intentional) {
+    if (room === r && !intentional) {
+      room = undefined;
+      view.send = undefined;
+      view.resetInput();
       view.paused = true;
       toast("Connection lost. Reconnecting…");
       void reconnect();
@@ -323,24 +363,34 @@ async function reconnect() {
     return;
   }
   reconnecting = true;
-  for (let i = 0; i < 4; i++) {
-    try {
-      attach(await network().reconnect(token));
-      reconnecting = false;
-      view.paused = false;
-      toast("Reconnected to your room.");
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+  const epoch = connectionEpoch;
+  try {
+    for (let i = 0; i < 4; i++) {
+      if (epoch !== connectionEpoch) return;
+      try {
+        const r = await network().reconnect(token);
+        if (epoch !== connectionEpoch) {
+          await r.leave();
+          return;
+        }
+        attach(r);
+        view.paused = false;
+        toast("Reconnected to your room.");
+        return;
+      } catch {
+        await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+      }
     }
+    if (epoch !== connectionEpoch) return;
+    sessionStorage.removeItem("phantom-token");
+    room = undefined;
+    state = undefined;
+    view.stop();
+    go("play");
+    toast("The room is no longer available. Create a new room to play again.");
+  } finally {
+    reconnecting = false;
   }
-  reconnecting = false;
-  sessionStorage.removeItem("phantom-token");
-  room = undefined;
-  state = undefined;
-  view.stop();
-  go("play");
-  toast("The room is no longer available. Create a new room to play again.");
 }
 app.addEventListener("click", async (e) => {
   const action = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")
@@ -424,9 +474,11 @@ app.addEventListener("click", async (e) => {
         return;
       }
       intentional = true;
+      connectionEpoch++;
       sessionStorage.removeItem("phantom-token");
       const r = room;
       room = undefined;
+      view.send = undefined;
       state = undefined;
       view.stop();
       await r?.leave();
@@ -539,8 +591,12 @@ async function boot() {
     render();
     setInterval(() => {
       if (room) room.send("ping", performance.now());
-      if (view.playing) updateHUD();
     }, 1000);
+    // Network snapshots update state; redraw the HUD at a bounded rate instead
+    // of rebuilding its entire DOM for every packet.
+    setInterval(() => {
+      if (view.playing && !document.hidden) updateHUD();
+    }, 200);
     Object.assign(window, {
       phantomMetrics: () => ({
         ...view.metrics(),
