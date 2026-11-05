@@ -45,7 +45,11 @@ try {
   await waitScreen(a, "home");
   assert.equal(await a.title(), "HUSH · Hide. Hunt. Survive.");
   assert.match(await a.locator(".brand").innerText(), /HUSH/);
-  for (const icon of ["/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png"]) {
+  for (const icon of [
+    "/favicon.svg",
+    "/favicon-32.png",
+    "/apple-touch-icon.png",
+  ]) {
     const response = await a.request.get(new URL(icon, a.url()).href);
     assert.equal(response.status(), 200, `${icon} is served`);
     assert.match(response.headers()["content-type"], /^image\//);
@@ -139,19 +143,21 @@ try {
   await a.waitForFunction(() => (window as any).hushQA().phase === "hiding");
   await b.waitForFunction(() => (window as any).hushQA().phase === "hiding");
   const roles = await Promise.all(
-    [a, b].map((p) =>
-      p.evaluate(() => (window as any).hushQA().player.role),
-    ),
+    [a, b].map((p) => p.evaluate(() => (window as any).hushQA().player.role)),
   );
   assert.notEqual(roles[0], roles[1]);
+  const seedA = await a.evaluate(() => (window as any).hushQA().mapSeed);
+  const seedB = await b.evaluate(() => (window as any).hushQA().mapSeed);
+  for (const p of [a, b])
+    await p.waitForFunction(() => (window as any).hushQA().coverLoaded);
+  assert.ok(seedA > 0);
+  assert.equal(seedA, seedB, "clients share the server-generated layout");
   const ghost = roles[0] === "ghost" ? a : b;
   const seeker = roles[0] === "seeker" ? a : b;
   await ghost.bringToFront();
   await ghost.locator('[data-action="lock"]').click();
   await ghost.waitForFunction(() => !!document.pointerLockElement);
-  const before = await ghost.evaluate(
-    () => (window as any).hushQA().position,
-  );
+  const before = await ghost.evaluate(() => (window as any).hushQA().position);
   await ghost.keyboard.down("KeyW");
   await ghost.waitForFunction(
     (before) => {
@@ -163,9 +169,7 @@ try {
   );
   await ghost.keyboard.up("KeyW");
   await ghost.waitForTimeout(500);
-  const after = await ghost.evaluate(
-    () => (window as any).hushQA().position,
-  );
+  const after = await ghost.evaluate(() => (window as any).hushQA().position);
   assert.ok(
     Math.hypot(after.x - before.x, after.z - before.z) > 1,
     "networked local movement",
@@ -173,8 +177,7 @@ try {
   await ghost.screenshot({ path: "artifacts/game.png" });
   const hidden = await seeker.evaluate(
     () =>
-      (window as any).hushQA().players.find((p: any) => p.role === "ghost")
-        .x,
+      (window as any).hushQA().players.find((p: any) => p.role === "ghost").x,
   );
   assert.equal(hidden, 999, "head-start ghost positions hidden from seeker");
   await ghost.reload();
@@ -196,9 +199,7 @@ try {
     oldSocketCount,
   );
   await waitScreen(ghost, "game");
-  await ghost.waitForFunction(
-    () => (window as any).hushQA().player.connected,
-  );
+  await ghost.waitForFunction(() => (window as any).hushQA().player.connected);
   await ghost.bringToFront();
   await ghost.locator('[data-action="lock"]').click();
   await ghost.waitForFunction(() => !!document.pointerLockElement);
@@ -236,6 +237,13 @@ try {
   await seeker.waitForFunction(() =>
     document.querySelector("#toast")?.textContent?.includes("Get closer"),
   );
+  // The first gate cycle is server-authoritative and must reach both clients.
+  for (const p of [a, b])
+    await p.waitForFunction(
+      () => (window as any).hushQA().gateState === "closed",
+      undefined,
+      { timeout: 60000 },
+    );
   // Observe the real server's first warning/exposure cycle before capturing.
   await seeker.waitForFunction(
     () => !!document.querySelector(".zone-warning.warning"),

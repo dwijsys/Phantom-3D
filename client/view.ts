@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { Physics, RAPIER, type Body } from "../shared/physics";
 import { type Snapshot, type Input, TICK, type Player } from "../shared/types";
 import { makeWorld, character, material } from "./world";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { generatedCover, GATE } from "../shared/procedural";
 import { ZONES, zoneAt } from "../shared/world";
 import { Audio } from "./audio";
 export type Settings = {
@@ -13,6 +15,23 @@ export type Settings = {
 };
 export class View {
   scene = new THREE.Scene();
+  mapSeed = 0;
+  cover = new THREE.Group();
+  coverAsset: THREE.BufferGeometry = new THREE.BoxGeometry(
+    1.6,
+    1.5,
+    1.6,
+  ).translate(0, 0.75, 0);
+  coverMaterial: THREE.Material = material("#755d44");
+  coverLoaded = false;
+  gate = new THREE.Mesh(
+    new THREE.BoxGeometry(GATE.w, GATE.h, GATE.d),
+    new THREE.MeshStandardMaterial({
+      color: "#d9a453",
+      roughness: 0.8,
+      transparent: true,
+    }),
+  );
   camera = new THREE.PerspectiveCamera(60, 1, 0.08, 180);
   renderer: THREE.WebGLRenderer;
   physics = new Physics();
@@ -87,6 +106,29 @@ export class View {
     this.scene.add(sun);
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     makeWorld(this.scene);
+    this.scene.add(this.cover);
+    this.gate.position.set(GATE.x, GATE.y, GATE.z);
+    this.gate.visible = false;
+    this.scene.add(this.gate);
+    new GLTFLoader().load(
+      "/models/cover.glb",
+      (gltf) => {
+        gltf.scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && !this.coverLoaded) {
+            this.coverAsset.dispose();
+            this.coverAsset = obj.geometry;
+            this.coverMaterial = obj.material as THREE.Material;
+            this.coverLoaded = true;
+          }
+        });
+        this.renderCover();
+      },
+      undefined,
+      () =>
+        this.onError?.(
+          "Cover assets could not be loaded. Reload to restore the district.",
+        ),
+    );
     for (let zone = 0; zone < ZONES.length; zone++) {
       const tiles = [];
       for (let x = -46; x < 48; x += 4)
@@ -235,7 +277,42 @@ export class View {
     );
     this.renderer.setSize(innerWidth, innerHeight, false);
   }
+  renderCover() {
+    for (const child of this.cover.children) {
+      if (child instanceof THREE.InstancedMesh) child.dispose();
+    }
+    this.cover.clear();
+    const boxes = generatedCover(this.mapSeed);
+    if (!boxes.length) return;
+    const instances = new THREE.InstancedMesh(
+      this.coverAsset,
+      this.coverMaterial,
+      boxes.length,
+    );
+    const transform = new THREE.Object3D();
+    boxes.forEach((box, i) => {
+      transform.position.set(box.x, 0, box.z);
+      transform.updateMatrix();
+      instances.setMatrixAt(i, transform.matrix);
+    });
+    instances.castShadow = true;
+    instances.receiveShadow = true;
+    this.cover.add(instances);
+  }
+  setMap(seed: number) {
+    if (this.mapSeed === seed) return;
+    if (this.body) {
+      this.physics.remove(this.body);
+      this.body = undefined;
+    }
+    this.physics.dispose();
+    this.physics = new Physics(seed);
+    this.mapSeed = seed;
+    this.gate.visible = false;
+    this.renderCover();
+  }
   start(id: string, practice = false) {
+    if (practice) this.setMap(0);
     this.resetInput();
     if (this.body) this.physics.remove(this.body);
     this.body = this.physics.create({ x: 0, y: 1, z: 10 });
@@ -276,6 +353,10 @@ export class View {
   }
   receive(s: Snapshot) {
     this.snapshot = s;
+    this.physics.setGate(s.gateState === "closed");
+    this.gate.visible = s.gateState === "warning" || s.gateState === "closed";
+    this.gate.material.opacity = s.gateState === "warning" ? 0.3 : 1;
+    this.gate.material.depthWrite = s.gateState !== "warning";
     if (!this.playing || this.practice || !this.body) return;
     const p = s.players.find((p) => p.id === this.id);
     if (!p) return;

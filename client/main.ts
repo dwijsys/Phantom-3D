@@ -51,6 +51,7 @@ let view: View,
   latency = 0,
   lastPhase = "",
   lastZone = "",
+  lastGate = "",
   lobbyKey = "",
   connectionEpoch = 0,
   tutorial = new Set<string>(),
@@ -255,6 +256,22 @@ function attach(r: Room) {
         view.audio.play(s.zoneStage === "exposed" ? "exposure" : "warning");
         toast(`${alert.heading} · ${alert.detail}`);
       }
+    }
+    if (
+      s.mapSeed &&
+      ["loading", "hiding", "hunt", "final"].includes(s.phase) &&
+      s.mapSeed !== view.mapSeed
+    )
+      view.setMap(s.mapSeed);
+    if (s.gateState && s.gateState !== lastGate) {
+      if (s.gateState === "warning")
+        toast(
+          "A courtyard gate will close in 10 seconds. Use the open paths around it.",
+        );
+      else if (s.gateState === "closed")
+        toast("Courtyard gate closed. Routes around it remain open.");
+      else if (lastGate === "closed") toast("Courtyard gate reopened.");
+      lastGate = s.gateState;
     }
     const me = s.players.find((p) => p.id === r.sessionId);
     if (!me) return;
@@ -607,6 +624,9 @@ async function boot() {
       hushQA: () => ({
         screen,
         phase: state?.phase,
+        mapSeed: state?.mapSeed,
+        coverLoaded: view.coverLoaded,
+        gateState: state?.gateState,
         room: state?.code,
         player: state?.players.find((p) => p.id === room?.sessionId),
         players: state?.players,

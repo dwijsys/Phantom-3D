@@ -12,6 +12,8 @@ import {
   type Mission,
 } from "../shared/types";
 import { SPAWNS, ZONES, zoneAt } from "../shared/world";
+import { randomInt } from "node:crypto";
+import { GATE } from "../shared/procedural";
 import { chooseExposureZone } from "./director";
 export const GHOST_MISSIONS = [
   "Silent Passage",
@@ -44,6 +46,8 @@ export class Game {
   zoneTime = 0;
   nextZone = 100;
   recentZones: number[] = [];
+  mapSeed = 0;
+  gateState: "open" | "warning" | "closed" = "open";
   signals: Signal[] = [];
   captureCd = new Map<string, number>();
   lastSeq = new Map<string, number>();
@@ -138,6 +142,12 @@ export class Game {
     this.nextZone = 100;
     this.recentZones = [];
     this.signals = [];
+    this.mapSeed = randomInt(1, 0x7fffffff);
+    this.gateState = "open";
+    for (const body of this.bodies.values()) this.physics.remove(body);
+    this.bodies.clear();
+    this.physics.dispose();
+    this.physics = new Physics(this.mapSeed);
     const roster = [...this.players.values()].sort(() => Math.random() - 0.5);
     roster.forEach((p, i) => {
       p.role =
@@ -154,8 +164,6 @@ export class Game {
       this.lastSeq.delete(p.id);
       this.captureCd.delete(p.id);
       this.queues.set(p.id, []);
-      const old = this.bodies.get(p.id)!;
-      this.physics.remove(old);
       Object.assign(p, SPAWNS[i]);
       const b = this.physics.create(p);
       this.bodies.set(p.id, b);
@@ -312,7 +320,10 @@ export class Game {
   assignMission(p: Player) {
     const i = this.missionIndex.get(p.id) ?? 0;
     const type = (p.role === "ghost" ? GHOST_MISSIONS : SEEKER_MISSIONS)[i % 4];
-    const zone = (zoneAt(p.x, p.z) + 1 + i) % ZONES.length;
+    // Seed objectives along with the world while keeping the destination out
+    // of the player's current zone and independent of their role.
+    const offset = 1 + ((this.mapSeed + i) % (ZONES.length - 1));
+    const zone = (zoneAt(p.x, p.z) + offset) % ZONES.length;
     p.mission = {
       type,
       title: type,
@@ -390,6 +401,27 @@ export class Game {
     }
     if (this.active()) {
       this.elapsed += TICK;
+      // The gate warns for ten seconds, then closes only if its clearance is empty.
+      // It always reopens, and open ground around both ends remains traversable.
+      const cycle = this.elapsed % 100;
+      const occupied = [...this.players.values()].some(
+        (p) =>
+          !p.captured &&
+          Math.abs(p.x - GATE.x) < GATE.w / 2 + 1.2 &&
+          Math.abs(p.z - GATE.z) < 1.6,
+      );
+      const gateState =
+        cycle >= 50 && cycle < 60
+          ? "warning"
+          : cycle >= 60 &&
+              cycle < 80 &&
+              (!occupied || this.gateState === "closed")
+            ? "closed"
+            : "open";
+      if (gateState !== this.gateState) {
+        this.gateState = gateState;
+        this.physics.setGate(gateState === "closed");
+      }
       if (this.phase === "hiding" && this.elapsed >= this.headStart)
         this.phase = "hunt";
       if (this.phase === "hunt" && this.elapsed >= this.duration - 120)
@@ -498,6 +530,8 @@ export class Game {
     const v = this.players.get(viewer ?? "");
     return {
       code: this.code,
+      mapSeed: this.mapSeed,
+      gateState: this.gateState,
       host: this.host,
       phase: this.phase,
       players: [...this.players.values()].map((p) => {

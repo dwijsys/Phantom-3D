@@ -61,6 +61,8 @@ export interface Signal {
 }
 export interface Snapshot {
   code: string;
+  mapSeed?: number;
+  gateState?: "open" | "warning" | "closed";
   host: string;
   phase: Phase;
   players: Player[];

@@ -1,5 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { BOXES, type Vec } from "./world";
+import { generatedCover, GATE } from "./procedural";
 import { TICK, type Input } from "./types";
 export { RAPIER };
 let initialized: Promise<void> | undefined;
@@ -33,14 +34,27 @@ export type MotionState = Vec &
   >;
 export class Physics {
   world = new RAPIER.World({ x: 0, y: -22, z: 0 });
-  constructor() {
+  gate?: RAPIER.Collider;
+  constructor(seed = 0) {
     this.world.timestep = TICK;
-    for (const b of BOXES)
+    for (const b of [...BOXES, ...generatedCover(seed)])
       this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2)
           .setTranslation(b.x, b.y, b.z)
           .setCollisionGroups(0x00010002),
       );
+  }
+  setGate(closed: boolean) {
+    if (closed && !this.gate) {
+      this.gate = this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(GATE.w / 2, GATE.h / 2, GATE.d / 2)
+          .setTranslation(GATE.x, GATE.y, GATE.z)
+          .setCollisionGroups(0x00010002),
+      );
+    } else if (!closed && this.gate) {
+      this.world.removeCollider(this.gate, true);
+      this.gate = undefined;
+    }
   }
   create(p: Vec): Body {
     const body = this.world.createRigidBody(
