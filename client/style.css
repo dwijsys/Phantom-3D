@@ -121,10 +121,6 @@ header {
   letter-spacing: 3px;
   line-height: 1.2;
 }
-.brand b {
-  color: var(--yellow);
-  font-weight: 500;
-}
 .brand small {
   display: block;
   font-size: 8px;
@@ -133,19 +129,10 @@ header {
   margin-top: 5px;
 }
 .brand-mark {
-  font-size: 32px;
-  line-height: 40px;
-  font-weight: 900;
-  border: 2px solid #d7e3eb;
+  display: block;
   width: 43px;
   height: 43px;
-  text-align: center;
-  transform: skew(-7deg);
-  letter-spacing: -7px;
-  padding-right: 6px;
-}
-.brand-mark span {
-  color: var(--yellow);
+  flex-shrink: 0;
 }
 .top-status {
   margin-left: auto;

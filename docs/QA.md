@@ -1,4 +1,4 @@
-# QA report — PHANTOM 3D
+# QA report — HUSH
 
 Cloud validation date: 30 October 2026. Source, dependencies, builds, simulation tests and browser tests were created and run inside Codex Cloud. The repository began with an empty `sample.html`.
 
@@ -76,3 +76,10 @@ Machine-readable evidence: `artifacts/browser-report.json` and `artifacts/server
 - The final two-context browser suite passed with **0 runtime errors**, including a real socket drop without reload, missed-capture feedback, the full server-timed warning/exposure cycle, one E-key capture, synchronized results and rematch. `artifacts/exposure.png` records the new banner. An initial attempt to intercept WebSockets through Playwright was incompatible with the SDK; the final test closes the browser's native socket instead.
 - Final software-renderer sample: **6 FPS**, **165.07 ms** mean sampled frame time, 59 draw calls, 10,926 triangles, 755 × 472 framebuffer. This is not evidence of improved frame rate or smooth target-hardware performance. The fixes address specific input, rendering-state and connection defects.
 - Both frontend and backend need redeployment for the full update. Public Render behavior remains unverified because this environment has neither Render management access nor network access to the supplied public domains.
+
+## HUSH rebrand — 5 November 2026
+
+- Renamed the interface, document metadata, server room type, package, deployment blueprint and diagnostic APIs to HUSH. Added a matching H monogram, SVG favicon, 32-pixel PNG fallback and Apple touch icon.
+- `npm test`: 18 passed, 0 failed, 0 skipped. TypeScript and production client/server builds passed.
+- Two-context Chromium checks passed against the Vite development frontend and compiled backend, with zero browser runtime errors. Checks included HUSH title/branding and icon responses, tutorial, room creation/join, reconnect, exposure, capture, results and rematch. The test now waits for the first authoritative room snapshot before reading its code.
+- Icons were also confirmed in the production build output. Existing bundle-size, mixed Three.js import and Rapier initialization warnings remain nonfatal. Public deployment and target hardware performance remain unverified.

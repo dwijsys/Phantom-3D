@@ -39,7 +39,7 @@ let settings: Settings = {
   adaptive: true,
 };
 try {
-  settings = { ...settings, ...JSON.parse(read("phantom-settings", "{}")) };
+  settings = { ...settings, ...JSON.parse(read("hush-settings", "{}")) };
 } catch {}
 let view: View,
   room: Room | undefined,
@@ -72,7 +72,7 @@ function toast(text: string) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 4500);
 }
-const brand = `<div class="brand"><span class="brand-mark">P<span>∕</span></span><span>PHANTOM <b>3D</b><small>DESKTOP EDITION</small></span></div>`;
+const brand = `<div class="brand"><img class="brand-mark" src="/favicon.svg" alt="" width="43" height="43"><span>HUSH<small>DESKTOP EDITION</small></span></div>`;
 const header = () =>
   `<header>${brand}<div class="top-status"><i></i> THE FORGOTTEN DISTRICT <span>01 / NIGHTFALL</span></div><button class="icon" data-action="settings" aria-label="Settings">⚙</button></header>`;
 const button = (label: string, action: string, cls = "") =>
@@ -83,16 +83,16 @@ function render() {
   if (screen === "home") {
     app.innerHTML = `${header()}<section class="hero"><div class="eyebrow"><span></span> A MULTIPLAYER GAME OF HIDE & SEEK</div><h1>HIDE.<br>HUNT.<br><em>SURVIVE.</em></h1><p>The streets remember. The shadows don't forgive.<br>Enter the Forgotten District. Choose your moment.</p><div class="hero-actions">${button("ENTER THE DISTRICT <span>↗</span>", "play", "primary large")}${button("HOW TO PLAY <span>→</span>", "help", "ghost")}</div><div class="hero-meta"><span>02—04 PLAYERS</span><i></i><span>12 MINUTES</span><i></i><span>ONE DISTRICT</span></div></section><aside class="location"><div class="location-line"></div><small>YOUR NEXT HIDING PLACE</small><h2>The Forgotten<br>District</h2><p>08 zones. Shifting safehouses.<br>Nowhere stays safe forever.</p><span class="coordinates">SECTOR 07 &nbsp; / &nbsp; AFTER DARK</span></aside><footer><span>STAY QUIET. STAY MOVING.</span><nav>${button("REPLAY INTRO", "intro")}${button("CREDITS", "credits")}</nav><span class="desktop">⌨ &nbsp; KEYBOARD + MOUSE</span></footer>`;
   } else if (screen === "play") {
-    app.innerHTML = `${header()}<section class="panel menu"><div class="eyebrow">PRIVATE MULTIPLAYER</div><h2>Enter the district.</h2><p>Bring your friends. Leave no trace.</p><label>YOUR CALLSIGN<input id="nickname" maxlength="16" minlength="2" placeholder="Choose a nickname" value="${escape(read("phantom-name", ""))}" autocomplete="nickname"></label><div class="menu-buttons">${button("CREATE PRIVATE ROOM <span>↗</span>", "create", "primary")}<div class="divider">OR JOIN YOUR FRIENDS</div><label>ROOM CODE<input id="code" maxlength="6" placeholder="ABCDEF" autocapitalize="characters" spellcheck="false"></label>${button("JOIN ROOM <span>→</span>", "join")}${sessionStorage.getItem("phantom-token") ? button("RECONNECT TO LAST ROOM", "reconnect", "ghost") : ""}${button("← BACK", "home", "ghost")}</div><p class="muted">2–4 players · Invite only · No account needed</p></section>`;
+    app.innerHTML = `${header()}<section class="panel menu"><div class="eyebrow">PRIVATE MULTIPLAYER</div><h2>Enter the district.</h2><p>Bring your friends. Leave no trace.</p><label>YOUR CALLSIGN<input id="nickname" maxlength="16" minlength="2" placeholder="Choose a nickname" value="${escape(read("hush-name", ""))}" autocomplete="nickname"></label><div class="menu-buttons">${button("CREATE PRIVATE ROOM <span>↗</span>", "create", "primary")}<div class="divider">OR JOIN YOUR FRIENDS</div><label>ROOM CODE<input id="code" maxlength="6" placeholder="ABCDEF" autocapitalize="characters" spellcheck="false"></label>${button("JOIN ROOM <span>→</span>", "join")}${sessionStorage.getItem("hush-token") ? button("RECONNECT TO LAST ROOM", "reconnect", "ghost") : ""}${button("← BACK", "home", "ghost")}</div><p class="muted">2–4 players · Invite only · No account needed</p></section>`;
   } else if (screen === "lobby" && state) {
     const me = state.players.find((p) => p.id === room?.sessionId);
     app.innerHTML = `${header()}<section class="lobby"><div class="panel lobby-main"><div class="eyebrow">YOUR PRIVATE FREQUENCY</div><h2>Assemble your crew.</h2><p>Everyone enters together. Only one side gets out.</p><div class="room-code"><div><small>ROOM CODE</small><strong>${state.code}</strong></div>${button("COPY CODE ⧉", "copy")}</div><div class="roster">${state.players.map((p) => `<div class="player-row"><div class="avatar-icon">${escape(p.name[0])}</div><div><strong>${escape(p.name)} ${p.id === room?.sessionId ? "<small>YOU</small>" : ""}</strong><small>${p.id === state!.host ? "HOST" : "PLAYER"} · ${p.connected ? "CONNECTED" : "RECONNECTING"}</small></div><span class="ready ${p.ready ? "yes" : ""}">${p.ready ? "READY" : "NOT READY"}</span></div>`).join("")}${Array.from({ length: 4 - state.players.length }, () => '<div class="player-row empty"><span>＋</span> Waiting for a friend…</div>').join("")}</div><div class="lobby-actions">${button(me?.ready ? "UNREADY" : "I’M READY", "ready", "primary")}${state.host === room?.sessionId ? button("START MATCH →", "start", state.players.length < 2 || !state.players.every((p) => p.ready && p.connected) ? "inactive" : "") : ""}</div><p class="muted">${state.players.length}/4 connected · All players must be ready.</p>${button("← LEAVE ROOM", "leave", "ghost")}</div><aside class="panel briefing"><span class="tag">FIELD BRIEFING</span><h3>Know your role.</h3><div class="role-card blue"><span>01 / GHOST</span><h4>Become a rumor.</h4><p>Hide, relocate, and mislead. Survive until the clock runs out.</p><small>Q &nbsp; ECHO DECOY</small></div><div class="role-card red"><span>02 / SEEKER</span><h4>Trust your instincts.</h4><p>Follow the signals. Get close. Capture every Ghost.</p><small>Q &nbsp; SEEKER PULSE</small></div>${button(me?.onboarded ? "REPLAY TRAINING" : "COMPLETE OR SKIP TRAINING", "tutorial", "ghost")}<p class="muted">Roles are assigned when the host starts.</p></aside></section>`;
   } else if (screen === "help" || screen === "credits") {
-    app.innerHTML = `${header()}<section class="panel wide"><div class="eyebrow">${screen === "help" ? "FIELD MANUAL" : "ORIGINAL BY DESIGN"}</div><h2>${screen === "help" ? "Silence is a strategy." : "Made for the chase."}</h2>${screen === "help" ? `<p>One Seeker hunts the Ghosts through eight connected zones. Ghosts get a 30-second head start. A match lasts 12 minutes including hiding time. If one Ghost survives, the Ghosts win.</p><div class="info-columns"><div><h3>Moving Hideouts</h3><p>A 30-second warning precedes zone exposure. Ghosts inside become detectable for 20 seconds. Move early; escape routes stay open.</p></div><div><h3>Small advantages</h3><p>Ghosts get three decoys. Pulse reveals an approximate signal within 18 meters. Optional missions shorten your ability cooldown by five seconds.</p></div></div>${controls}${button("INTERACTIVE TRAINING →", "tutorial", "primary")}` : `<p>PHANTOM 3D · Desktop Edition</p><p>Original district, modular architecture, characters, procedural animation, and synthesized audio created for this project.</p><p>Built with Three.js, Rapier, Colyseus, TypeScript, and Vite. See THIRD_PARTY.md for licenses. No external art or music assets.</p>`}${button("← BACK", "back", "ghost")}</section>`;
+    app.innerHTML = `${header()}<section class="panel wide"><div class="eyebrow">${screen === "help" ? "FIELD MANUAL" : "ORIGINAL BY DESIGN"}</div><h2>${screen === "help" ? "Silence is a strategy." : "Made for the chase."}</h2>${screen === "help" ? `<p>One Seeker hunts the Ghosts through eight connected zones. Ghosts get a 30-second head start. A match lasts 12 minutes including hiding time. If one Ghost survives, the Ghosts win.</p><div class="info-columns"><div><h3>Moving Hideouts</h3><p>A 30-second warning precedes zone exposure. Ghosts inside become detectable for 20 seconds. Move early; escape routes stay open.</p></div><div><h3>Small advantages</h3><p>Ghosts get three decoys. Pulse reveals an approximate signal within 18 meters. Optional missions shorten your ability cooldown by five seconds.</p></div></div>${controls}${button("INTERACTIVE TRAINING →", "tutorial", "primary")}` : `<p>HUSH · Desktop Edition</p><p>Original district, modular architecture, characters, procedural animation, and synthesized audio created for this project.</p><p>Built with Three.js, Rapier, Colyseus, TypeScript, and Vite. See THIRD_PARTY.md for licenses. No external art or music assets.</p>`}${button("← BACK", "back", "ghost")}</section>`;
   } else if (screen === "settings") {
     app.innerHTML = `${header()}<section class="panel menu"><div class="eyebrow">MAKE IT YOURS</div><h2>Settings.</h2><label>GRAPHICS PRESET<select id="quality">${["low", "medium", "high"].map((q) => `<option value="${q}" ${q === settings.quality ? "selected" : ""}>${q.toUpperCase()}</option>`).join("")}</select></label><label>RESOLUTION SCALE <output id="scale-value">${Math.round(settings.scale * 100)}%</output><input id="scale" type="range" min="0.5" max="1.25" step="0.05" value="${settings.scale}"></label><label>MOUSE SENSITIVITY<input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="${settings.sensitivity}"></label><label>MASTER VOLUME<input id="volume" type="range" min="0" max="1" step="0.05" value="${settings.volume}"></label><label class="check"><input id="adaptive" type="checkbox" ${settings.adaptive ? "checked" : ""}> Adaptive resolution</label><div class="menu-buttons">${button("TOGGLE FULLSCREEN ⛶", "fullscreen")}${button(view.playing ? "RESUME →" : "SAVE & RETURN →", "back", "primary")}${view.playing ? button(view.practice ? "FINISH / SKIP TRAINING" : "LEAVE MATCH", view.practice ? "finish-tutorial" : "leave", "ghost") : ""}</div><p class="muted">Matches continue while paused. Medium is the recommended starting point for integrated graphics.</p></section>`;
   } else if (screen === "intro") {
-    app.innerHTML = `<section class="cinematic"><div class="eyebrow">PHANTOM 3D / THE FORGOTTEN DISTRICT</div><h2 id="story">The Forgotten District was once peaceful.</h2><p id="story-sub">Then the disappearances began.</p><div class="story-progress"><span id="story-progress"></span></div>${button("SKIP INTRO →", "end-intro", "ghost")}</section>`;
+    app.innerHTML = `<section class="cinematic"><div class="eyebrow">HUSH / THE FORGOTTEN DISTRICT</div><h2 id="story">The Forgotten District was once peaceful.</h2><p id="story-sub">Then the disappearances began.</p><div class="story-progress"><span id="story-progress"></span></div>${button("SKIP INTRO →", "end-intro", "ghost")}</section>`;
     startStory();
   } else if (screen === "game" || screen === "tutorial") {
     app.innerHTML = `<div id="hud"></div><div class="crosshair">·</div><div class="game-bottom"><span><kbd>WASD</kbd> MOVE &nbsp; <kbd>SHIFT</kbd> SPRINT &nbsp; <kbd>CTRL</kbd> CROUCH &nbsp; <kbd>SPACE</kbd> JUMP</span><span><kbd>Q</kbd> ABILITY &nbsp; <kbd>E</kbd> CAPTURE &nbsp; <kbd>ESC</kbd> SETTINGS</span></div><button class="lock-hint" data-action="lock">CLICK TO ENTER · MOUSE TO LOOK</button>${screen === "tutorial" ? '<div id="training" class="panel training"></div>' : ""}`;
@@ -195,14 +195,14 @@ function startStory() {
 }
 function endIntro() {
   clearInterval(storyTimer);
-  save("phantom-intro", "1");
+  save("hush-intro", "1");
   const after = introAfter;
   introAfter = undefined;
   if (after) after();
   else go(room ? "lobby" : "home");
 }
 function finishTraining() {
-  save("phantom-trained", "1");
+  save("hush-trained", "1");
   room?.send("onboard");
   view.stop();
   go(room ? "lobby" : "home");
@@ -210,13 +210,13 @@ function finishTraining() {
 function nickname() {
   const name = (
     document.querySelector<HTMLInputElement>("#nickname")?.value ??
-    read("phantom-name", "")
+    read("hush-name", "")
   ).trim();
   if (!/^[\p{L}\p{N} _-]{2,16}$/u.test(name))
     throw Error(
       "Choose a callsign with 2–16 letters, numbers, spaces, underscores or dashes.",
     );
-  save("phantom-name", name);
+  save("hush-name", name);
   return name;
 }
 function network() {
@@ -239,7 +239,7 @@ function attach(r: Room) {
   r.reconnection.enabled = false;
   room = r;
   intentional = false;
-  sessionStorage.setItem("phantom-token", r.reconnectionToken);
+  sessionStorage.setItem("hush-token", r.reconnectionToken);
   view.send = (type, data) => r.send(type, data);
   lastPhase = "";
   lobbyKey = "";
@@ -351,13 +351,13 @@ function attach(r: Room) {
       void reconnect();
     }
   });
-  if (read("phantom-trained", "") === "1") r.send("onboard");
+  if (read("hush-trained", "") === "1") r.send("onboard");
   go("lobby");
 }
 let reconnecting = false;
 async function reconnect() {
   if (reconnecting) return;
-  const token = sessionStorage.getItem("phantom-token");
+  const token = sessionStorage.getItem("hush-token");
   if (!token) {
     toast("No previous room to reconnect to.");
     return;
@@ -382,7 +382,7 @@ async function reconnect() {
       }
     }
     if (epoch !== connectionEpoch) return;
-    sessionStorage.removeItem("phantom-token");
+    sessionStorage.removeItem("hush-token");
     room = undefined;
     state = undefined;
     view.stop();
@@ -475,7 +475,7 @@ app.addEventListener("click", async (e) => {
       }
       intentional = true;
       connectionEpoch++;
-      sessionStorage.removeItem("phantom-token");
+      sessionStorage.removeItem("hush-token");
       const r = room;
       room = undefined;
       view.send = undefined;
@@ -499,7 +499,7 @@ app.addEventListener("click", async (e) => {
         )?.click();
         return;
       }
-      if (!read("phantom-intro", "") && !p.ready) {
+      if (!read("hush-intro", "") && !p.ready) {
         introAfter = () => {
           go("lobby");
           room?.send("ready");
@@ -534,7 +534,7 @@ app.addEventListener("click", async (e) => {
         const client = network();
         attach(
           action === "create"
-            ? await client.create("phantom", { name })
+            ? await client.create("hush", { name })
             : await client.joinById(code!, { name }),
         );
       } finally {
@@ -559,7 +559,7 @@ app.addEventListener("input", (e) => {
   if (["scale", "sensitivity", "volume"].includes(el.id))
     settings[el.id as "scale" | "sensitivity" | "volume"] = Number(el.value);
   if (el.id === "adaptive") settings.adaptive = el.checked;
-  save("phantom-settings", JSON.stringify(settings));
+  save("hush-settings", JSON.stringify(settings));
   view.applySettings(settings);
   const out = document.querySelector("#scale-value");
   if (out) out.textContent = `${Math.round(settings.scale * 100)}%`;
@@ -570,7 +570,7 @@ async function boot() {
     matchMedia("(pointer: coarse) and (hover: none)").matches
   ) {
     app.innerHTML =
-      '<section class="panel menu"><h2>Desktop only.</h2><p>PHANTOM 3D requires a desktop or laptop browser with a keyboard and mouse. Open it in Chrome or Edge on Windows.</p></section>';
+      '<section class="panel menu"><h2>Desktop only.</h2><p>HUSH requires a desktop or laptop browser with a keyboard and mouse. Open it in Chrome or Edge on Windows.</p></section>';
     return;
   }
   app.innerHTML =
@@ -598,13 +598,13 @@ async function boot() {
       if (view.playing && !document.hidden) updateHUD();
     }, 200);
     Object.assign(window, {
-      phantomMetrics: () => ({
+      hushMetrics: () => ({
         ...view.metrics(),
         latency,
         serverMs: state?.serverMs ?? 0,
         heapBytes: (performance as any).memory?.usedJSHeapSize ?? null,
       }),
-      phantomQA: () => ({
+      hushQA: () => ({
         screen,
         phase: state?.phase,
         room: state?.code,

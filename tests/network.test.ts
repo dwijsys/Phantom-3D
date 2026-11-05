@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { Server, type Client as ServerClient } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { Client, type Room } from "@colyseus/sdk";
-import { PhantomRoom } from "../server/room";
+import { HushRoom } from "../server/room";
 import { initPhysics } from "../shared/physics";
 import { EMPTY_INPUT, type Snapshot } from "../shared/types";
 await initPhysics();
@@ -23,7 +23,7 @@ async function until(fn: () => boolean, ms = 5000) {
     await new Promise((r) => setTimeout(r, 30));
   }
 }
-class TestRoom extends PhantomRoom {
+class TestRoom extends HushRoom {
   onCreate() {
     super.onCreate();
     this.game.headStart = 0.4;
@@ -117,8 +117,8 @@ test("real WebSockets: two clients, lobby, roles, movement, timer results, remat
 });
 
 test("real WebSockets: a missed capture gives feedback and the next single press captures immediately", async () => {
-  let instance: PhantomRoom;
-  class CaptureRoom extends PhantomRoom {
+  let instance: HushRoom;
+  class CaptureRoom extends HushRoom {
     onCreate() {
       super.onCreate();
       instance = this;

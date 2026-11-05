@@ -27,3 +27,7 @@ Automatic deploys are disabled intentionally because restarting the single in-me
 - Profile Low and Medium on the target Windows/Radeon laptop. Cloud software rendering is not equivalent hardware evidence.
 
 `BASE_URL=https://<frontend> npm run test:browser` can exercise browser smoke checks from a suitably network-authorized cloud runtime. Public HTTPS/WSS, platform restart behavior and target hardware acceptance remain unverified until deployed.
+
+## HUSH release
+
+Deploy the frontend and backend together: the room type is now `hush`. Existing rooms end when the backend restarts. Browser settings and reconnect tokens use the new `hush-` storage keys, so players choose their preferences again after this release. The blueprint names new services `hush` and `hush-server`; existing deployments keep their assigned hostnames unless explicitly migrated. Set endpoint and origin variables to the actual deployed hostnames.

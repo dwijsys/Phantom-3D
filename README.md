@@ -1,4 +1,4 @@
-# PHANTOM 3D — Desktop Edition
+# HUSH — Desktop Edition
 
 **HIDE. HUNT. SURVIVE.** An original private-room hide-and-seek game for 2–4 desktop players, built in Codex Cloud. Three.js renders the Forgotten District; Rapier drives shared character physics; Colyseus hosts the authoritative game simulation.
 
@@ -67,7 +67,7 @@ Each event warns for 30 seconds, exposes a zone for 20 seconds, then rests. Fina
 
 Low/Medium/High select render scale and shadows. Resolution scaling and bounded adaptive resolution are available. Static meshes are batched by material, repeating geometry is instanced, characters reuse geometry, and textures are small procedural signs. There are no downloaded model or music assets. Sound effects are synthesized with Web Audio after interaction.
 
-`window.phantomMetrics()` exposes read-only frame-rate, frame-time, draw-call, triangle, geometry/texture counts, framebuffer size, network RTT, simulation tick time and heap information (where supported). `window.phantomQA()` exposes read-only state for browser tests. Neither API mutates server state.
+`window.hushMetrics()` exposes read-only frame-rate, frame-time, draw-call, triangle, geometry/texture counts, framebuffer size, network RTT, simulation tick time and heap information (where supported). `window.hushQA()` exposes read-only state for browser tests. Neither API mutates server state.
 
 The Render blueprint uses a Free backend and free Static Site with default `onrender.com` domains. Idle backend cold starts can delay the first room request.
 

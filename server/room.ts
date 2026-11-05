@@ -1,7 +1,7 @@
 import { Room, type Client } from "@colyseus/core";
 import { randomInt } from "node:crypto";
 import { Game } from "./game";
-export class PhantomRoom extends Room {
+export class HushRoom extends Room {
   maxClients = 4;
   game!: Game;
   budgets = new Map<string, { at: number; n: number }>();

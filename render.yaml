@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: phantom-3d-server
+    name: hush-server
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build:server
@@ -17,7 +17,7 @@ services:
       - key: SEEKERS
         value: 1
   - type: web
-    name: phantom-3d
+    name: hush
     runtime: static
     buildCommand: npm ci --include=dev && npm run build:client
     staticPublishPath: dist
