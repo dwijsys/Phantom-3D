@@ -12,6 +12,7 @@ import {
   type Mission,
 } from "../shared/types";
 import { SPAWNS, ZONES, zoneAt } from "../shared/world";
+import { chooseExposureZone } from "./director";
 export const GHOST_MISSIONS = [
   "Silent Passage",
   "Safehouse",
@@ -42,6 +43,7 @@ export class Game {
   zoneStage: Snapshot["zoneStage"] = "quiet";
   zoneTime = 0;
   nextZone = 100;
+  recentZones: number[] = [];
   signals: Signal[] = [];
   captureCd = new Map<string, number>();
   lastSeq = new Map<string, number>();
@@ -134,6 +136,7 @@ export class Game {
     this.zone = -1;
     this.zoneTime = 0;
     this.nextZone = 100;
+    this.recentZones = [];
     this.signals = [];
     const roster = [...this.players.values()].sort(() => Math.random() - 0.5);
     roster.forEach((p, i) => {
@@ -392,8 +395,17 @@ export class Game {
       if (this.phase === "hunt" && this.elapsed >= this.duration - 120)
         this.phase = "final";
       if (this.zoneStage === "quiet" && this.elapsed >= this.nextZone) {
-        this.zone =
-          (this.zone + 3 + Math.floor(Math.random() * 4)) % ZONES.length;
+        const seed = [...this.code].reduce(
+          (n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0,
+          this.tick,
+        );
+        this.zone = chooseExposureZone(
+          this.players.values(),
+          this.recentZones,
+          seed,
+        );
+        this.recentZones.push(this.zone);
+        if (this.recentZones.length > 2) this.recentZones.shift();
         this.zoneStage = "warning";
         this.zoneTime = 30;
       }
